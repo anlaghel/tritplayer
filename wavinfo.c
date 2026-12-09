@@ -1,12 +1,16 @@
 #include <stdio.h>
 #include <stdint.h>
 
-int main(void) {
+int main(int argc, char *argv[]) {
   // static 12-element array = 12 bytes
   unsigned char buffer[12];
 
+  if (argc != 2) {
+    fprintf(stderr, "usage: ./wavinfo directory\n");
+    return 1;
+  }
 
-  FILE* fptr = fopen("/tmp/test.wav", "rb");
+  FILE* fptr = fopen(argv[1], "rb");
   if (fptr == NULL) {
     perror("Error opening file");
     return 1;
@@ -14,11 +18,21 @@ int main(void) {
 
   // RIFF container must be 12 bytes
   size_t read = fread(buffer, 1, 12, fptr);
-  uint32_t filesize = buffer[4] * 1 + buffer[5] * 256 + buffer[6] * 256*256 + buffer[7] * 256*256*256;
     if (read == 12) {
+      uint32_t filesize = buffer[4] + ((uint32_t)buffer[5] << 8) + ((uint32_t)buffer[6] << 16) + ((uint32_t)buffer[7] << 24); // << 8 = 256, 16 = 256*256, etc...
+
       printf("%.4s\n", buffer);     // "RIFF" - first 4 bytes of the array
       printf("%.4s\n", buffer + 8); // "WAVE" - after 8 bytes, the 4 bytes of the array
       printf("%u\n", filesize);
+
+      unsigned char chunk_header[8];
+      read = fread(chunk_header, 1, 8, fptr);
+      if (read == 8) {
+        uint32_t chunk_size = chunk_header[4] + ((uint32_t)chunk_header[5] << 8) + ((uint32_t)chunk_header[6] << 16) + ((uint32_t)chunk_header[7] << 24);
+        printf("%.4s\n", chunk_header);
+        printf("%u\n", chunk_size);
+      }
+
       fclose(fptr);
       return 0;
   } else {
